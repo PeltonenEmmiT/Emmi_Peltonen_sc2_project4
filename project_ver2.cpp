@@ -34,7 +34,7 @@ class Walker {
                 case 3: x++; // moving right
                 break;
                 case 4: // staying still
-                break;
+                break; 
             }
 
             // Defining the periodic boundaries with the modulo operator
