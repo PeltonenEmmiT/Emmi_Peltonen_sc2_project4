@@ -68,19 +68,36 @@ int main() {
         std::cin >> T;
     }
 
-
     // Generating the population of walkers
     std::vector<Walker> population;
 
     std::mt19937 generator; // random number generator Mersenne twister
     std::uniform_int_distribution<int> position(0, N-1); // each spawn position is as probable as the others
     std::uniform_int_distribution<int> health(0, 2); // each healthstate is as probable as the others
+    std::uniform_real_distribution<double> probability(0.0, 1.0); // a random probability generator
 
+    double vaccinated = 0.6; // the amount of the population who have been vaccinated
+    double pat0 = 0.02; // the amount of patiend 0's in the population
+    
     // Filling up the vector with individual walkers
     for (int i = 0; i < M; i++) {
-        population.emplace_back(position(generator), position(generator), static_cast<Health>(health(generator))); // each plugged walker has random unique attributes
+        // This is case #1 where there are no vaccinations and no one is immune at the start of the simulation
+        //population.emplace_back(position(generator), position(generator), static_cast<Health>(health(generator))); // each plugged walker has random unique attributes
+       
+        // This is case #2 where some walkers are already vaccinated
+        Health state;
+        if (probability(generator) < vaccinated) { // the vaccinated/immune population
+            state = Health::IMMUNE;
+        }
+        else if (probability(generator) < vaccinated + pat0) {
+            state = Health::SICK;
+        }
+        else { // the unvaccinated/healthy population
+            state = Health::HEALTHY;
+        }
+        population.emplace_back(position(generator), position(generator), state);
     }
-
+    
     // Generating the grid for the walkers
     std::vector<int> grid(N * N, 0); // the pointer vector for the grid defined with mdspans
 
@@ -95,7 +112,6 @@ int main() {
     // Introducing the sickness to the simulation
     double p_c = 0.4; // the probability of a sick walker infecting another occupant of the cell
     double p_h = 0.1; // the probability of a sick walker gaining immunity to the sickness
-    std::uniform_real_distribution<double> probability(0.0, 1.0); // a random probability generator
 
     std::vector<int> sgrid(N * N, 0); // the pointer vector for the grid of the sick defined with mdspans
 
@@ -148,6 +164,22 @@ int main() {
                 Sgrid[walker.x, walker.y]++;
             }
         }
+        
+        int healthy = 0; // defining counting variables for each healthstate,
+        int sick = 0; // which set to zero on each iteration,
+        int immune = 0; // so that the total amounts wouldn't be the sums of the values of each iteration 
+
+        for (const Walker& walker : population) {
+            if (walker.state == Health::HEALTHY) {
+                healthy++;
+            }
+            if (walker.state == Health::SICK) {
+                sick++;
+            }
+            if (walker.state == Health::IMMUNE) {
+                immune++;
+            }
+        }
 
         // Printing the grid at each timestamp
         std::cout << "\n" << "\n" << "At timestamp " << t << " the grid is: \n";
@@ -164,6 +196,10 @@ int main() {
             }
             std::cout << "\n";
         }
+        
+        std::cout << "The amount of the healhty: " << healthy << "\n";
+        std::cout << "The amount of the sick: " << sick << "\n";
+        std::cout << "The amount of the immune: " << immune << "\n";
     }
 
 
