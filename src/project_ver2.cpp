@@ -39,13 +39,13 @@ int main() {
     std::uniform_int_distribution<int> health(0, 2); // each healthstate is as probable as the others
     std::uniform_real_distribution<double> probability(0.0, 1.0); // a random probability generator
 
-    double vaccinated = 0.6; // the amount of the population who have been vaccinated
+    double vaccinated = 0.3; // the amount of the population who have been vaccinated
     double pat0 = 0.02; // the amount of patiend 0's in the population
     
     // Filling up the vector with individual walkers
     for (int i = 0; i < M; i++) {
         // This is case #1 where there are no vaccinations and no one is immune at the start of the simulation
-        //population.emplace_back(position(generator), position(generator), static_cast<Health>(health(generator))); // each plugged walker has random unique attributes
+    //    population.emplace_back(position(generator), position(generator), static_cast<Health>(health(generator))); // each plugged walker has random unique attributes
        
         // This is case #2 where some walkers are already vaccinated
         Health state;
