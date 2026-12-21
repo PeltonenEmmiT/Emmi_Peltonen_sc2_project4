@@ -2,13 +2,13 @@
 #include <random>
 #include <mdspan>
 #include <vector>
+#include <algorithm>
 
-// Defining an enumerated class in which each of the three healthstates is described by a number.
+// Defining an enumerated class in which each of the three healthstates is defined.
 enum class Health {
-    HEALTHY = 0,
-    SICK = 1,
-    IMMUNE = 2
-
+    HEALTHY,
+    SICK,
+    IMMUNE
 };
 
 // Defining a class called Walker which contains the information of how the walkers behave.
@@ -25,7 +25,7 @@ class Walker {
         void movement(std::mt19937& generator, int N) { // the movement is random so the void movement function has the Mersenne twister (random number generator) as a parameter. Also when the twister is called there is the character & at the end, which ensures that the same twister is used throughout the code.
             std::uniform_int_distribution<int> direction(0, 4); // the walker has 5 possible directions to walk to: up, down, left, right and still, all of which are equally probable and, thus, the uniform distribution
             switch(direction(generator)) { // the switch selects one of the following conditions to be true
-                case 0: y++; // moving up
+                case 0: y++;  // moving up
                 break;
                 case 1: y--; // moving down
                 break;
@@ -43,6 +43,7 @@ class Walker {
         }
 };
 
+
 int main() {
     // Defining the size of the N x N grid and the amount of walkers
     int N, M;
@@ -51,13 +52,20 @@ int main() {
     std::cout << "How many walkers? ";
     std::cin >> M;
 
+    // Introducing the time evolution of the simulation
+    int T;
+    std::cout << "How many timestamps? ";
+    std::cin >> T;
+
     // Restricting the possible input values
-    while (N <= 0 || M < 0) {
-        std::cout << "Invalid input variables. Try again.";
+    while (N <= 0 || M < 0 || T < 1) {
+        std::cout << "Invalid input variables. Try again." << "\n";
         std::cout << "The length of the grid's side: ";
         std::cin >> N;
         std::cout << "How many walkers? ";
         std::cin >> M;
+        std::cout << "How many timestamps? ";
+        std::cin >> T;
     }
 
 
@@ -67,12 +75,11 @@ int main() {
     std::mt19937 generator; // random number generator Mersenne twister
     std::uniform_int_distribution<int> position(0, N-1); // each spawn position is as probable as the others
     std::uniform_int_distribution<int> health(0, 2); // each healthstate is as probable as the others
-    
+
     // Filling up the vector with individual walkers
     for (int i = 0; i < M; i++) {
         population.emplace_back(position(generator), position(generator), static_cast<Health>(health(generator))); // each plugged walker has random unique attributes
     }
-    
 
     // Generating the grid for the walkers
     std::vector<int> grid(N * N, 0); // the pointer vector for the grid defined with mdspans
@@ -84,13 +91,79 @@ int main() {
         Grid[walker.x, walker.y]++;
     }
 
-    // Printing the grid
-    for (int i = 0; i < Grid.extent(0); i++) {
-        for (int j = 0; j < Grid.extent(1); j++) {
-            std::cout << Grid[i, j] << "\t";
-        }
-        std::cout << "\n";
 
+    // Introducing the sickness to the simulation
+    double p_c = 0.4; // the probability of a sick walker infecting another occupant of the cell
+    double p_h = 0.1; // the probability of a sick walker gaining immunity to the sickness
+    std::uniform_real_distribution<double> probability(0.0, 1.0); // a random probability generator
+
+    std::vector<int> sgrid(N * N, 0); // the pointer vector for the grid of the sick defined with mdspans
+
+    auto Sgrid = std::mdspan(sgrid.data(), N, N);
+
+    for (int t = 1; t <= T; t++) {
+        // Moving the walkers
+        for (Walker& walker : population) { // as the walkers always move from their latest position, there is no const in the Walker&
+            walker.movement(generator, N);
+        }
+
+        // Resetting the pointer vector for the grid for all as the walkers can move
+        std::fill(grid.begin(), grid.end(), 0); // in other words setting the pointer vector's values to zero
+
+        for (const Walker& walker : population) { // and filling the mdspan grid with the sick at the moment
+                Grid[walker.x, walker.y]++;
+            }
+
+        // Resetting the pointer vector for the grid for the sick as the sick can move and gain immunity on each iteration
+        std::fill(sgrid.begin(), sgrid.end(), 0); // in other words setting the pointer vector's values to zero
+
+        for (const Walker& walker : population) { // and filling the mdspan grid with the sick at the moment
+            if (walker.state == Health::SICK) {
+                Sgrid[walker.x, walker.y]++;
+            }
+        }
+
+        // Seeing how the infection spreads and evolves
+        for (Walker& walker : population) {
+            if (walker.state == Health::HEALTHY) {
+                if (Sgrid[walker.x, walker.y] > 0) { // if the healthy walker is in the same cell as a sick walker, then
+                    if (probability(generator) < p_c) { // it has a chance p_c to get the infection and
+                        walker.state = Health::SICK; // become sick
+                    }
+                }
+            }
+
+            else if (walker.state == Health::SICK) {
+                if (probability(generator) < p_h) { // the sick walker has a chance p_h to beat the sickness and
+                    walker.state = Health::IMMUNE; // become immune
+                }
+            }
+        }
+    
+        // Resetting the pointer vector for the grid for the sick as the sick can move and gain immunity on each iteration
+        std::fill(sgrid.begin(), sgrid.end(), 0); // in other words setting the pointer vector's values to zero
+
+        for (const Walker& walker : population) { // and filling the mdspan grid with the sick at the moment
+            if (walker.state == Health::SICK) {
+                Sgrid[walker.x, walker.y]++;
+            }
+        }
+
+        // Printing the grid at each timestamp
+        std::cout << "\n" << "\n" << "At timestamp " << t << " the grid is: \n";
+        for (int i = 0; i < Grid.extent(0); i++) {
+            for (int j = 0; j < Grid.extent(1); j++) {
+                std::cout << Grid[i, j] << "\t";
+            }
+            std::cout << "\n";
+        }
+        std::cout << "\n" << "In which the sick are located at: " << "\n";
+        for (int i = 0; i < Sgrid.extent(0); i++) {
+            for (int j = 0; j < Sgrid.extent(1); j++) {
+                std::cout << Sgrid[i, j] << "\t";
+            }
+            std::cout << "\n";
+        }
     }
 
 
